@@ -1,0 +1,62 @@
+# twopaste
+
+Copy on one device, paste on another. A minimal, encrypted clipboard for text and images, with no accounts and nothing to install.
+
+## Use it
+
+1. On the first device, choose **Create a new key**.
+2. Enter that key on the second device.
+3. Paste on either one, then choose **Copy** on the other.
+
+It holds one item at a time. Each item is deleted after 10 minutes, or when you choose **Clear**. Reloading the page forgets the key, so keep it in a password manager if you want to use it again. A lost key can't be recovered.
+
+## Security
+
+- Your browser turns the key into two secrets (PBKDF2, 600,000 rounds). One encrypts your items with AES-GCM and never leaves the browser. The other tells the server which clipboard to open.
+- The server stores only encrypted data. It never receives the key or your content.
+- Anyone who has the key can read, replace and clear that clipboard.
+- It can't protect against software that watches the screen or clipboard on your device, or against a server that has been changed to send a different page.
+
+Check your employer's rules before moving work data between devices.
+
+## Limits
+
+| What | Limit |
+|---|---|
+| Item size | 10 MB |
+| Live connections per key | 10 |
+| Pastes per network | 30 a minute |
+| All requests per network | 300 a minute |
+
+If a network blocks WebSockets, updates still arrive within about 15 seconds.
+
+## Run it locally
+
+You need Node.js 22.19 or newer.
+
+```sh
+npm install
+npm run dev
+npm test
+```
+
+`npm run dev` serves the app at http://localhost:8787.
+
+## Deploy
+
+It runs on Cloudflare Workers with a Durable Object for storage, and needs no secrets or other setup.
+
+```sh
+npx wrangler login
+npm run deploy
+```
+
+The free plan allows 100,000 requests a day, and one determined visitor could use that up. Before sharing a public copy widely, put it on your own domain with a Cloudflare rate-limiting rule, or use a paid plan.
+
+## Code
+
+- `public/app.js`: the page
+- `public/crypto.js`: keys and encryption, shared with the tests
+- `public/_headers`: security headers
+- `src/worker.js`: the server
+- `portal.test.js`: tests
