@@ -1,5 +1,7 @@
 # twopaste
 
+**[Open twopaste](https://twopaste.annlynanto.workers.dev)**
+
 Copy on one device, paste on another. A minimal, encrypted clipboard for text and images, with no accounts and nothing to install.
 
 ## Use it
@@ -30,23 +32,12 @@ Check your employer's rules before moving work data between devices.
 
 If a network blocks WebSockets, updates still arrive within about 15 seconds.
 
-## Run it locally
+## Deploy
 
-You need Node.js 22.19 or newer.
+It runs on Cloudflare Workers with a Durable Object for storage, and needs no secrets or other setup. You need Node.js 22.19 or newer.
 
 ```sh
 npm install
-npm run dev
-npm test
-```
-
-`npm run dev` serves the app at http://localhost:8787.
-
-## Deploy
-
-It runs on Cloudflare Workers with a Durable Object for storage, and needs no secrets or other setup.
-
-```sh
 npx wrangler login
 npm run deploy
 ```
