@@ -1,7 +1,8 @@
-import { newKey, isKey, derive, encrypt, decrypt } from "./crypto.js";
+import { newKey, isKey, tidy, derive, encrypt, decrypt } from "./crypto.js";
+import { qr } from "./qr.js";
 
 const $ = (id) => document.getElementById(id);
-let session; // { key, token }, memory only: closing or reloading the tab forgets the key
+let session; // { key, token }
 let clip = null; // decrypted Blob on screen
 let etag = null;
 let queue = Promise.resolve();
@@ -44,10 +45,18 @@ async function show(blob) {
 }
 
 function showKey(visible) {
-  $("keyview").hidden = !visible;
-  $("clip").hidden = visible;
+  document.querySelector("main").dataset.view = visible ? "key" : "clip";
   $("share").setAttribute("aria-expanded", visible);
-  $("share").textContent = visible ? "Hide key" : "Show key";
+  $("share").textContent = visible ? "Hide" : "Show key";
+  if (visible) say(""); // an old message would cover the warning about sharing the key
+}
+
+// The key and its QR code take turns.
+function showQr(visible) {
+  $("key").hidden = visible;
+  $("qr").toggleAttribute("hidden", !visible);
+  $("hint").textContent = visible ? "Scan with your phone." : "Enter this key on your other device.";
+  $("swap").textContent = visible ? "Show key" : "Show QR code";
 }
 
 async function poll() {
@@ -166,7 +175,31 @@ const onClear = () =>
     }
   });
 
+// Storage throws where a browser or company policy blocks it.
+function remember() {
+  try {
+    if ($("remember").checked) localStorage.setItem("key", $("key").textContent);
+    else localStorage.removeItem("key");
+    return true;
+  } catch {
+    $("remember").checked = false;
+    say("This browser doesn't allow saving the key.");
+  }
+}
+
+function drawQr(link) {
+  let rows;
+  try {
+    rows = qr(link);
+  } catch {
+    return ($("swap").hidden = true); // a very long hostname: typing the key still works
+  }
+  const squares = rows.flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : "")));
+  $("qr").firstElementChild.setAttribute("d", squares.join(""));
+}
+
 async function open(typed, isNew = false) {
+  typed = tidy(typed);
   $("open").disabled = $("create").disabled = true;
   say("Opening…");
   try {
@@ -175,13 +208,20 @@ async function open(typed, isNew = false) {
     await poll();
   } catch (err) {
     $("open").disabled = $("create").disabled = false;
+    $("typed").value = typed; // so Open can simply be pressed again
     say(err.message);
     return;
   }
   $("key").textContent = typed;
-  $("actions").before($("status")); // starts beside the key field, then lives beside the buttons
+  $("note").replaceWith($("status")); // starts beside the key field, then lives in the footer
+  // After the #, the key is never sent to the server.
+  drawQr(`${location.origin}/#${typed}`);
+  showQr(false);
   $("login").remove();
-  $("share").hidden = $("actions").hidden = false;
+  if ($("remember").checked) remember();
+  $("remember").addEventListener("change", () => {
+    if (remember()) say($("remember").checked ? "Remembered. Not for shared computers." : "Forgotten. You'll need the key next time.");
+  });
   if (!clip) showKey(isNew);
   $(clip ? "copy" : "paste").focus();
   document.addEventListener("paste", onPaste);
@@ -208,7 +248,24 @@ $("reveal").addEventListener("click", () => {
   $("reveal").textContent = visible ? "Hide" : "Show";
   $("reveal").setAttribute("aria-label", visible ? "Hide key" : "Show key");
 });
-$("share").addEventListener("click", () => showKey($("keyview").hidden));
+$("share").addEventListener("click", () => showKey(document.querySelector("main").dataset.view === "clip"));
+$("swap").addEventListener("click", () => showQr($("qr").hasAttribute("hidden")));
 $("paste").addEventListener("click", onPasteButton);
 $("copy").addEventListener("click", onCopy);
 $("clear").addEventListener("click", onClear);
+
+// A scanned link carries the key after the #. Otherwise use the remembered one.
+let saved;
+try {
+  saved = localStorage.getItem("key");
+} catch {}
+const linked = location.hash.slice(1);
+if (linked) history.replaceState(null, "", "/"); // don't leave the key in the address bar or history
+addEventListener("hashchange", () => location.reload()); // a link opened in a tab that is already here
+
+if (linked && !isKey(linked)) say("That link's key isn't right. Scan it again, or type the key.");
+else if (linked || (saved && isKey(saved))) {
+  $("remember").checked = saved === (linked || saved);
+  await open(linked || saved);
+  if (linked && !$("login")) say("Opened from a link. If someone else sent it, they can read what you paste here.");
+}

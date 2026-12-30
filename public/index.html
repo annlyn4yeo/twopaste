@@ -3,38 +3,40 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="light">
   <title>twopaste</title>
+  <link rel="preload" href="/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <main>
+  <main data-view="login">
     <header>
       <h1>twopaste</h1>
-      <button id="share" class="quiet" aria-expanded="false" aria-controls="keyview" hidden>Show key</button>
+      <button id="share" aria-expanded="false" aria-controls="keyview">Show key</button>
     </header>
 
-    <form id="login" class="stage">
+    <form id="login">
       <h2>Copy on one device, paste on another.</h2>
-      <p>Encrypted in your browser. Deleted after 10 minutes.</p>
       <label for="typed">Key from your other device</label>
       <div id="field">
         <input id="typed" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" aria-describedby="status" required autofocus>
-        <button id="reveal" type="button" class="quiet" aria-label="Show key">Show</button>
+        <button id="reveal" type="button" aria-label="Show key">Show</button>
       </div>
-      <button id="open" class="main">Open</button>
-      <button id="create" type="button" class="quiet">Create a new key</button>
+      <div class="actions">
+        <button id="open" class="main">Open</button>
+        <button id="create" type="button">Create a new key</button>
+      </div>
       <p id="status" role="status"></p>
     </form>
 
-    <section id="keyview" class="stage" hidden>
-      <p>Enter this key on your other device.</p>
+    <section id="keyview">
+      <p id="hint"></p>
       <code id="key"></code>
-      <p>Anyone who has it can read this clipboard.</p>
+      <svg id="qr" viewBox="0 0 33 33" role="img" aria-label="QR code that opens this clipboard on a phone"><path></path></svg>
     </section>
 
-    <section id="clip" class="stage" aria-label="Shared clipboard" hidden>
+    <section id="clip" aria-label="Shared clipboard">
       <div id="empty">
         <h2>Nothing here yet.</h2>
         <p>Paste text or an image to send it to your other device.</p>
@@ -43,12 +45,17 @@
       <img id="image" alt="Shared image" hidden>
     </section>
 
+    <div id="actions" class="actions">
+      <button id="copy" class="main" hidden>Copy</button>
+      <button id="paste" class="main">Paste</button>
+      <button id="clear" hidden>Clear</button>
+      <button id="swap"></button>
+    </div>
+
     <footer>
-      <div id="actions" hidden>
-        <button id="clear" class="quiet" hidden>Clear</button>
-        <button id="paste" class="main">Paste</button>
-        <button id="copy" class="main" hidden>Copy</button>
-      </div>
+      <label id="keep"><input id="remember" type="checkbox"> Remember on this device</label>
+      <p id="note"><span>Encrypted. Gone in 10 minutes.</span><span>Not for shared computers.</span></p>
+      <p id="warn">Anyone with this key can read this clipboard.</p>
     </footer>
   </main>
 </body>

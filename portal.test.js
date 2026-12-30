@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { after, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createTestHarness } from "wrangler";
-import { decrypt, derive, encrypt, isKey, newKey } from "./public/crypto.js";
+import { decrypt, derive, encrypt, isKey, newKey, tidy } from "./public/crypto.js";
+import { qr } from "./public/qr.js";
 
 const me = await derive(newKey());
 const other = await derive(newKey());
@@ -22,10 +24,18 @@ test("keys: random ones pass; typos, swaps and made-up ones fail", () => {
     assert.match(key, /^(\w{4}-){3}\w{4}$/);
     assert.ok(isKey(key));
     assert.ok(isKey(key.toUpperCase().replaceAll("-", " ")));
+    assert.equal(tidy(key.toUpperCase().replaceAll("-", " ")), key);
     assert.ok(!isKey((key[0] === "a" ? "b" : "a") + key.slice(1)));
     if (key[0] !== key[1]) assert.ok(!isKey(key[1] + key[0] + key.slice(2)));
   }
   for (const bad of ["", "password", "abcd-abcd-abcd-abcd", "aaaa-aaaa-aaaa-aaaa"]) assert.ok(!isKey(bad));
+});
+
+// This code was matched square for square against the npm "qrcode" library and read back by jsQR.
+test("the QR code hasn't changed since it was checked with real decoders", () => {
+  const squares = JSON.stringify(qr("https://twopaste.pages.dev/#kzfx-84yv-6n3q-28py"));
+  assert.equal(createHash("sha256").update(squares).digest("hex"), "482ef488267a5b35a8e09a1813d8080ba5147245105f7d438327a0c9ac867ddc");
+  assert.throws(() => qr("x".repeat(79)), /too long/);
 });
 
 test("serves the page with its security headers", async () => {

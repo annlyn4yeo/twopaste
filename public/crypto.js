@@ -2,6 +2,7 @@
 const LETTERS = "abcdefghjkmnpqrstuvwxyz23456789"; // 31, no look-alikes (i, l, o, 0, 1)
 const LENGTH = 16;
 const clean = (key) => key.toLowerCase().replace(/[^a-z0-9]/g, "");
+export const tidy = (key) => clean(key).match(/.{1,4}/g).join("-");
 
 // The last letter is a check digit: it catches typos and most made-up keys.
 const checksum = (letters) => [...letters].reduce((sum, c, i) => sum + (i + 1) * LETTERS.indexOf(c), 0) % 31;
@@ -13,7 +14,7 @@ export function newKey() {
     if (byte < 248) random += LETTERS[byte % 31]; // 248 = 8 * 31, keeps every letter equally likely
   }
   const last = [...LETTERS].find((c) => checksum(random + c) === 0);
-  return (random + last).match(/.{4}/g).join("-");
+  return tidy(random + last);
 }
 
 export function isKey(key) {
