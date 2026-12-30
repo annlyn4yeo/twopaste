@@ -1,61 +1,57 @@
 # twopaste
 
-**[Open twopaste](https://twopaste.pages.dev)**
+End-to-end encrypted clipboard for text and images, shared between devices with one key. No accounts.
 
-Copy on one device, paste on another. A minimal, encrypted clipboard for text and images, with no accounts and nothing to install.
+**[twopaste.pages.dev](https://twopaste.pages.dev)**
 
-## Use it
+## How it works
 
-1. On the first device, choose **Create a new key**.
-2. Enter that key on the second device, or choose **Show QR code** and scan it with a phone.
-3. Paste on either one, then choose **Copy** on the other.
+Vanilla JS on Cloudflare Pages, which forwards `/api/clip` to a Worker. Each clipboard is one SQLite-backed Durable Object. There are no runtime dependencies.
 
-It holds one item at a time. Each item is deleted after 10 minutes, or when you choose **Clear**. Tick **Remember on this device** to skip the key next time; untick it under **Show key** to forget it. Without it, reloading the page forgets the key. A lost key can't be recovered.
+1. The browser generates a 16-character key: 15 random characters (about 74 bits) and a check character.
+2. PBKDF2-SHA-256 (600,000 rounds) turns it into an AES-256-GCM key, which stays in the browser, and a 256-bit token, which names the Durable Object and authorizes requests.
+3. Items are encrypted in the browser, MIME type included, and stored in 1 MB chunks. An alarm deletes them after 10 minutes.
+4. A WebSocket tells other devices to refetch. Polling every 15 seconds covers networks that block it.
+
+## API
+
+`/api/clip`, with `Authorization: Bearer <token>`
+
+| Method | Action |
+|---|---|
+| `GET` | Return the ciphertext, `204` if empty, or `304` if the `ETag` matches |
+| `PUT` | Replace the item |
+| `DELETE` | Clear it |
+| `GET` + `Upgrade: websocket` | Get change notifications; the token goes in `Sec-WebSocket-Protocol` |
+
+Limits: 10 MB per item, 10 sockets per key, and per IP 300 requests and 30 writes a minute.
 
 ## Security
 
-- Your browser turns the key into two secrets (PBKDF2, 600,000 rounds). One encrypts your items with AES-GCM and never leaves the browser. The other tells the server which clipboard to open.
-- The server stores only encrypted data. It never receives the key or your content.
-- Anyone who has the key can read, replace and clear that clipboard. The QR code contains the key, so treat a picture of it the same way.
-- A remembered key is saved unencrypted in that browser. Don't use it on shared computers.
-- The QR link carries the key after the `#`, which browsers don't send to the server, and the page removes it from the address bar.
-- It can't protect against software that watches the screen or clipboard on your device, or against a server that has been changed to send a different page.
+- The server sees only ciphertext, its size and timing, the token and the client IP.
+- Anyone with the key, or its QR code, can read, replace and clear the clipboard.
+- The QR link carries the key in the URL fragment, which is never sent to the server.
+- **Remember on this device** stores the key unencrypted in `localStorage`.
+- You have to trust whoever hosts the page: a modified page could leak the key.
 
-Check your employer's rules before moving work data between devices.
+## Develop
 
-## Limits
-
-| What | Limit |
-|---|---|
-| Item size | 10 MB |
-| Live connections per key | 10 |
-| Pastes per network | 30 a minute |
-| All requests per network | 300 a minute |
-
-If a network blocks WebSockets, updates still arrive within about 15 seconds.
-
-## Deploy
-
-Cloudflare Pages serves the page and passes requests to a Worker, which stores items in a Durable Object. There are no secrets to set. You need Node.js 22.19 or newer.
+Needs Node.js 22.19 or newer.
 
 ```sh
 npm install
+npm run dev
+npm test
+```
+
+## Deploy
+
+```sh
 npx wrangler login
-npx wrangler pages project create twopaste --production-branch main
+npx wrangler pages project create twopaste --production-branch main  # first time only
 npm run deploy
 ```
 
-Create the Pages project only once. If you rename the Worker in `wrangler.jsonc`, change `service` in `pages/wrangler.jsonc` to match.
+If you rename the Worker in `wrangler.jsonc`, update `service` in `pages/wrangler.jsonc`.
 
-The free plan allows 100,000 requests a day, and one determined visitor could use that up. Before sharing a public copy widely, put it on your own domain with a Cloudflare rate-limiting rule, or use a paid plan.
-
-## Code
-
-- `public/app.js`: the page
-- `public/crypto.js`: keys and encryption, shared with the tests
-- `public/qr.js`: the QR code
-- `public/fonts/`: Schibsted Grotesk and Geist Mono, under the Open Font License
-- `public/_headers`: security headers
-- `src/worker.js`: the server
-- `pages/`: the Pages setup that connects the page to the server
-- `portal.test.js`: tests
+Fonts: Schibsted Grotesk and Geist Mono, under the [Open Font License](public/fonts/OFL.txt).
