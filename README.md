@@ -1,6 +1,6 @@
 # twopaste
 
-**[Open twopaste](https://twopaste.annlynanto.workers.dev)**
+**[Open twopaste](https://twopaste.pages.dev)**
 
 Copy on one device, paste on another. A minimal, encrypted clipboard for text and images, with no accounts and nothing to install.
 
@@ -34,13 +34,16 @@ If a network blocks WebSockets, updates still arrive within about 15 seconds.
 
 ## Deploy
 
-It runs on Cloudflare Workers with a Durable Object for storage, and needs no secrets or other setup. You need Node.js 22.19 or newer.
+Cloudflare Pages serves the page and passes requests to a Worker, which stores items in a Durable Object. There are no secrets to set. You need Node.js 22.19 or newer.
 
 ```sh
 npm install
 npx wrangler login
+npx wrangler pages project create twopaste --production-branch main
 npm run deploy
 ```
+
+Create the Pages project only once. If you rename the Worker in `wrangler.jsonc`, change `service` in `pages/wrangler.jsonc` to match.
 
 The free plan allows 100,000 requests a day, and one determined visitor could use that up. Before sharing a public copy widely, put it on your own domain with a Cloudflare rate-limiting rule, or use a paid plan.
 
@@ -50,4 +53,5 @@ The free plan allows 100,000 requests a day, and one determined visitor could us
 - `public/crypto.js`: keys and encryption, shared with the tests
 - `public/_headers`: security headers
 - `src/worker.js`: the server
+- `pages/`: the Pages setup that connects the page to the server
 - `portal.test.js`: tests

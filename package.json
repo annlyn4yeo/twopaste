@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "test": "node --test",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy && wrangler --cwd pages pages deploy --branch main"
   },
   "devDependencies": {
     "wrangler": "^4.177.0"
