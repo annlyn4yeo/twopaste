@@ -11,7 +11,7 @@ Vanilla JS on Cloudflare Pages, which forwards `/api/clip` to a Worker. Each cli
 1. The browser generates a 16-character key: 15 random characters (about 74 bits) and a check character.
 2. PBKDF2-SHA-256 (600,000 rounds) turns it into an AES-256-GCM key, which stays in the browser, and a 256-bit token, which names the Durable Object and authorizes requests.
 3. Items are encrypted in the browser, MIME type included, and stored in 1 MB chunks. An alarm deletes them after 10 minutes.
-4. A WebSocket tells other devices to refetch. Polling every 15 seconds covers networks that block it.
+4. A WebSocket tells other devices when one joins and when to refetch. Polling every 15 seconds covers networks that block it.
 
 ## API
 

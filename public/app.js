@@ -11,6 +11,7 @@ let queue = Promise.resolve();
 const inTurn = (job) => (queue = queue.then(job));
 
 const OFFLINE = "Can't reach the server.";
+const TOUCH = matchMedia("(pointer: coarse)").matches; // no Ctrl+V, no right-click
 const say = (text) => ($("status").textContent = text);
 
 async function api(method, body) {
@@ -39,6 +40,7 @@ async function show(blob) {
   $("empty").hidden = !!blob;
   const lostFocus = !blob && [$("copy"), $("clear")].includes(document.activeElement);
   $("copy").hidden = $("clear").hidden = !blob;
+  $("hold").hidden = true;
   $("actions").classList.toggle("filled", !!blob); // Copy takes over from Paste as the main button
   if (lostFocus) $("paste").focus();
   if (blob) showKey(false);
@@ -79,7 +81,18 @@ const refresh = () =>
     }
   });
 
-// The socket only says "something changed". If a network blocks it, tick() still refreshes every 15 seconds.
+// Someone scanned the code or typed the key. Phones rejoin each time they wake, so only the first one closes the key.
+let joined = false;
+
+function onJoined() {
+  if (document.querySelector("main").dataset.view === "key") {
+    if (!joined) showKey(false);
+    say("Your other device is connected.");
+  }
+  joined = true;
+}
+
+// The socket only says "something changed" or "joined". If a network blocks it, tick() still refreshes every 15 seconds.
 let socket;
 let waiting = false; // a ping has had no answer yet
 
@@ -87,7 +100,11 @@ function connect() {
   waiting = false;
   socket = new WebSocket(`${location.origin.replace("http", "ws")}/api/clip`, ["clip", session.token]);
   socket.onopen = refresh;
-  socket.onmessage = ({ data }) => (data === "pong" ? (waiting = false) : refresh());
+  socket.onmessage = ({ data }) => {
+    if (data === "pong") waiting = false;
+    else if (data === "joined") onJoined();
+    else refresh();
+  };
 }
 
 function tick() {
@@ -126,20 +143,24 @@ function onPaste(event) {
 }
 
 async function onPasteButton() {
-  let items;
+  let blob;
   try {
-    items = await navigator.clipboard.read();
+    const items = await navigator.clipboard.read();
+    const get = async (match) => {
+      for (const item of items) {
+        const type = item.types.find(match);
+        if (type) return item.getType(type);
+      }
+    };
+    const text = await (await get((t) => t === "text/plain"))?.text();
+    blob = textBlob(text) || (await get((t) => t.startsWith("image/")));
   } catch {
-    return say("The browser blocked clipboard access. Allow it for this site, or press Ctrl+V.");
+    // Safari asks with its own small Paste bubble, and a tap anywhere else counts as no.
+    // The phone's own Paste menu needs no permission, but only opens on something editable.
+    $("hold").hidden = !TOUCH;
+    return say(TOUCH ? "Not pasted. If a small Paste bubble appears, tap it, or use the line above." : "The browser blocked clipboard access. Allow it for this site, or press Ctrl+V (⌘V on a Mac).");
   }
-  const get = async (match) => {
-    for (const item of items) {
-      const type = item.types.find(match);
-      if (type) return item.getType(type);
-    }
-  };
-  const text = await (await get((t) => t === "text/plain"))?.text();
-  send(textBlob(text) || (await get((t) => t.startsWith("image/"))));
+  send(blob);
 }
 
 // Browsers only accept PNG when writing images to the clipboard.
@@ -159,7 +180,7 @@ async function onCopy() {
     else await navigator.clipboard.write([new ClipboardItem({ "image/png": toPng(clip) })]);
     say("Copied.");
   } catch {
-    say("The browser blocked copying. Select the text, or right-click the image, and copy it.");
+    say(`The browser blocked copying. Select the text, or ${TOUCH ? "press and hold" : "right-click"} the image, and copy it.`);
   }
 }
 
@@ -251,6 +272,7 @@ $("reveal").addEventListener("click", () => {
 $("share").addEventListener("click", () => showKey(document.querySelector("main").dataset.view === "clip"));
 $("swap").addEventListener("click", () => showQr($("qr").hasAttribute("hidden")));
 $("paste").addEventListener("click", onPasteButton);
+$("hold").addEventListener("beforeinput", (event) => event.preventDefault()); // for pasting, not typing; onPaste does the rest
 $("copy").addEventListener("click", onCopy);
 $("clear").addEventListener("click", onClear);
 
@@ -267,5 +289,5 @@ if (linked && !isKey(linked)) say("That link's key isn't right. Scan it again, o
 else if (linked || (saved && isKey(saved))) {
   $("remember").checked = saved === (linked || saved);
   await open(linked || saved);
-  if (linked && !$("login")) say("Opened from a link. If someone else sent it, they can read what you paste here.");
+  if (linked && !$("login")) say("Connected from a link. If someone else sent it, they can read what you paste here.");
 }

@@ -40,6 +40,7 @@ export class Clip extends DurableObject {
 
     if (req.headers.get("Upgrade") === "websocket") {
       if (this.ctx.getWebSockets().length >= MAX_DEVICES) return fail(429, "Too many devices");
+      this.announce("joined"); // before accepting, so the newcomer isn't told about itself
       const [client, server] = Object.values(new WebSocketPair());
       this.ctx.acceptWebSocket(server);
       return new Response(null, { status: 101, webSocket: client, headers: { "Sec-WebSocket-Protocol": "clip" } });
@@ -73,7 +74,7 @@ export class Clip extends DurableObject {
       if (old) storage.delete(old.keys); // not awaited, so it lands together with the put
       await storage.put({ ...chunks, meta: { etag, expires, keys: Object.keys(chunks) } });
       await storage.setAlarm(expires);
-      this.announce();
+      this.announce("changed");
       return new Response(null, { status: 204, headers: { ...HEADERS, ETag: etag } });
     }
 
@@ -87,10 +88,14 @@ export class Clip extends DurableObject {
 
   async alarm() {
     await this.ctx.storage.deleteAll();
-    this.announce();
+    this.announce("changed");
   }
 
-  announce() {
-    for (const socket of this.ctx.getWebSockets()) socket.send("changed");
+  announce(what) {
+    for (const socket of this.ctx.getWebSockets()) {
+      try {
+        socket.send(what);
+      } catch {} // this one is closing; the others still need to hear it
+    }
   }
 }

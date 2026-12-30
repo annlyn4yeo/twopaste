@@ -67,7 +67,7 @@ test("round-trips text as ciphertext, private to its key, then clears", async ()
   assert.equal((await call("GET")).status, 204);
 });
 
-test("tells only the same key's devices about changes, and expires a multi-chunk image", async () => {
+test("tells only the same key's devices about newcomers and changes, and expires a multi-chunk image", async () => {
   const listen = async (token) => {
     const socket = new WebSocket(new URL("/api/clip", url), ["clip", token]);
     const seen = [];
@@ -78,6 +78,7 @@ test("tells only the same key's devices about changes, and expires a multi-chunk
   };
   const mine = await listen(me.token);
   const theirs = await listen(other.token);
+  const second = await listen(me.token);
 
   const image = Buffer.alloc(9 * 1024 * 1024, "0123456789\n");
   assert.equal((await put(new Blob([image], { type: "image/png" }))).status, 204);
@@ -87,7 +88,8 @@ test("tells only the same key's devices about changes, and expires a multi-chunk
 
   await sleep(4000);
   assert.equal((await call("GET")).status, 204);
-  assert.deepEqual(mine, ["pong", "changed", "changed"]); // sent, then expired
+  assert.deepEqual(mine, ["pong", "joined", "changed", "changed"]); // second device, sent, then expired
+  assert.deepEqual(second, ["pong", "changed", "changed"]);
   assert.deepEqual(theirs, ["pong"]);
 });
 
