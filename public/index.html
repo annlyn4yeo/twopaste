@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>twopaste</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>twopaste</h1>
+      <button id="share" class="quiet" aria-expanded="false" aria-controls="keyview" hidden>Show key</button>
+    </header>
+
+    <form id="login" class="stage">
+      <h2>Copy on one device, paste on another.</h2>
+      <p>Encrypted in your browser. Deleted after 10 minutes.</p>
+      <label for="typed">Key from your other device</label>
+      <div id="field">
+        <input id="typed" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" aria-describedby="status" required autofocus>
+        <button id="reveal" type="button" class="quiet" aria-label="Show key">Show</button>
+      </div>
+      <button id="open" class="main">Open</button>
+      <button id="create" type="button" class="quiet">Create a new key</button>
+      <p id="status" role="status"></p>
+    </form>
+
+    <section id="keyview" class="stage" hidden>
+      <p>Enter this key on your other device.</p>
+      <code id="key"></code>
+      <p>Anyone who has it can read this clipboard.</p>
+    </section>
+
+    <section id="clip" class="stage" aria-label="Shared clipboard" hidden>
+      <div id="empty">
+        <h2>Nothing here yet.</h2>
+        <p>Paste text or an image to send it to your other device.</p>
+      </div>
+      <pre id="text" tabindex="0" hidden></pre>
+      <img id="image" alt="Shared image" hidden>
+    </section>
+
+    <footer>
+      <div id="actions" hidden>
+        <button id="clear" class="quiet" hidden>Clear</button>
+        <button id="paste" class="main">Paste</button>
+        <button id="copy" class="main" hidden>Copy</button>
+      </div>
+    </footer>
+  </main>
+</body>
+</html>
