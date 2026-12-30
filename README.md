@@ -34,24 +34,6 @@ Limits: 10 MB per item, 10 sockets per key, and per IP 300 requests and 30 write
 - **Remember on this device** stores the key unencrypted in `localStorage`.
 - You have to trust whoever hosts the page: a modified page could leak the key.
 
-## Develop
+## Fonts
 
-Needs Node.js 22.19 or newer.
-
-```sh
-npm install
-npm run dev
-npm test
-```
-
-## Deploy
-
-```sh
-npx wrangler login
-npx wrangler pages project create twopaste --production-branch main  # first time only
-npm run deploy
-```
-
-If you rename the Worker in `wrangler.jsonc`, update `service` in `pages/wrangler.jsonc`.
-
-Fonts: Schibsted Grotesk and Geist Mono, under the [Open Font License](public/fonts/OFL.txt).
+Schibsted Grotesk and Geist Mono, under the [Open Font License](public/fonts/OFL.txt).
